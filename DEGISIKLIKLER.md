@@ -1,4 +1,4 @@
-# Değişiklikler — `claude-duzeltmeler` dalı
+# Değişiklikler — `ilgin-duzeltmeler` dalı
 
 Bu dal `main`'deki `6e1ba86` commit'inden ("Update notebook with training setup and experiment 1") açıldı.
 `main`'e dokunulmadı. Buradaki değişiklikler grup onaylarsa pull request ile birleştirilebilir.

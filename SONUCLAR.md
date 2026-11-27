@@ -3,7 +3,7 @@
 ## α = 0.1, seed 42 — ResNet-56, CIFAR-100
 
 - Hesap: İlgın Mutluer (mutluerilgin@gmail.com), Colab Pro, T4 GPU
-- Kod: `claude-duzeltmeler` dalındaki `CMP4509_LabelSmoothing.ipynb`, `RUNS = [(0.1, 42)]`
+- Kod: `ilgin-duzeltmeler` dalındaki `CMP4509_LabelSmoothing.ipynb`, `RUNS = [(0.1, 42)]`
 - Süre: 27 Kasım 2026, ~15:15 – 16:50 (64.000 adım, 11,1 it/s)
 - Son model: İlgın'ın Drive'ı → `CMP4509_LabelSmoothing/checkpoints/resnet56_alpha0.1_seed42_step64000.pth`
 - Eğitim günlüğü: `CMP4509_LabelSmoothing/results/history_alpha0.1_seed42.json`

@@ -55,13 +55,14 @@ Knowledge distillation (Section 4 of the paper) is not reproduced.
 | α = 0 | pending | 72.1 ± 0.3 % |
 | α = 0.05 | pending | (ECE 0.024) |
 
-Per-step numbers are in `SONUCLAR.md`. The report source (course LaTeX template) is in `report/`.
+Per-step numbers are in `SONUCLAR.md`; the raw logs are in `results/`. The report source (course LaTeX template) is in `report/`.
 
 ## Repository structure
 
 - `CMP4509_LabelSmoothing.ipynb`: training
 - `CMP4509_Analysis.ipynb`: evaluation and figures
 - `SONUCLAR.md`: results of the finished runs
+- `results/history_alpha{α}_seed{s}.json`: raw training logs of the finished runs, copied from Google Drive (the numbers in `SONUCLAR.md` and the report come from these)
 - `DEGISIKLIKLER.md`: changes made to the notebooks and why
 - `report/`: LaTeX report (`main.tex`, `references.bib`, `figures/`)
 - `requirements.txt`
