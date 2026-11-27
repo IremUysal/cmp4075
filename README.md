@@ -1,5 +1,19 @@
 # Label Smoothing Reproduction
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IremUysal/cmp4075/blob/main/CMP4509_LabelSmoothing.ipynb)
+
+## How to Run the Notebook
+
+1. Open the notebook using the **Open in Colab** button above.
+2. Sign in to your Google account.
+3. In Google Colab, select **Runtime → Change runtime type** and choose a GPU runtime if available.
+4. Run the notebook cells from top to bottom.
+5. When prompted, authorize Google Drive access.
+6. The project directories will be created automatically in your own Google Drive.
+7. CIFAR-100 will be downloaded automatically if it is not already available.
+8. Run the experiment cells to train the models and generate the metrics and figures.
+
+**Note:** Training checkpoints and experiment outputs are stored in the user's own Google Drive. Anyone runs the notebook using their own Google account and runtime.
+
 ## Overview
 
 This project reproduces selected experiments from the paper:
