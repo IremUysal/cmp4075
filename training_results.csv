@@ -1,0 +1,4 @@
+experiment,alpha,seed,final_step,final_val_loss,final_val_accuracy
+Baseline,0.0,42,64000,1.785974024772644,68.14
+Baseline,0.0,123,64000,1.806307834148407,68.29
+Baseline,0.0,2026,64000,1.8059985429763796,67.81
