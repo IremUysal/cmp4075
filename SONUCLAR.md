@@ -2,7 +2,7 @@
 
 ## α = 0.1, seed 42 — ResNet-56, CIFAR-100
 
-- Hesap: İlgın Mutluer (mutluerilgin@gmail.com), Colab Pro, T4 GPU
+- Hesap: İlgın Mutluer, Colab Pro, T4 GPU
 - Kod: `ilgin-duzeltmeler` dalındaki `CMP4509_LabelSmoothing.ipynb`, `RUNS = [(0.1, 42)]`
 - Süre: 27 Kasım 2026, ~15:15 – 16:50 (64.000 adım, 11,1 it/s)
 - Son model: İlgın'ın Drive'ı → `CMP4509_LabelSmoothing/checkpoints/resnet56_alpha0.1_seed42_step64000.pth`
@@ -101,14 +101,7 @@ Son eğitim kaybı (×3, yumuşatılmış hedefler): seed 42 = 2,6830, seed 123 
 - En yüksek doğrulama doğruluğu: %68,84 (s42, 40k), %68,31 (s123, 36k), %69,01 (s2026, 36k)
 - En düşük doğrulama kaybı üç seed'de de 36.000. adımda: 1,2857 / 1,2841 / 1,2355
 
-## Ön karşılaştırma: α = 0 (ekip arkadaşının koşusu, aynı seed 42, aynı kod ve ayarlar)
-`main` dalındaki notebook çıktısından, aynı adımlar:
-
-| Adım | α = 0 doğruluk / kayıp | α = 0.1 doğruluk / kayıp |
-|---:|---|---|
-| 4.000 | 48,61 / 1,9576 | 51,16 / 1,8287 |
-| 8.000 | 55,90 / 1,7042 | 55,67 / 1,6714 |
-| 12.000 | 57,77 / 1,6409 | 59,41 / 1,5719 |
-| 16.000 | 58,39 / 1,6843 | 59,14 / 1,5872 |
-
-Yalnızca eğitimin ilk çeyreği ve tek seed; kesin sonuç için α = 0'ın tamamı ve analiz notebook'u gerekiyor.
+## Not: α = 0
+`main` dalındaki notebook çıktısında görünen α = 0, seed 42 koşusu (4.000. adımda %48,61) bu karşılaştırmada **kullanılmamalı**:
+o sürümde DataLoader bölme hücresinden önce çalıştığı için model 50.000 resimle eğitilmiş ("Training batches: 391") ve doğrulama test setinde yapılmış.
+α = 0 ve α = 0.05 koşuları bu daldaki notebook'la (40k/10k bölme, "Training batches: 313") yapılınca buraya eklenecek.
