@@ -1,5 +1,5 @@
 # Label Smoothing Reproduction
-
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IremUysal/cmp4075/blob/main/CMP4509_LabelSmoothing.ipynb)
 ## Overview
 
 This project reproduces selected experiments from the paper:
