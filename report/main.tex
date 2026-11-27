@@ -1,0 +1,603 @@
+% CMP4509 Introduction to Deep Learning -- Term project report template
+% Compiles with pdfLaTeX + BibTeX (Overleaf: upload this folder or the .zip).
+%
+% The grey boxes are guides describing what is expected in each section.
+% Keep them visible while writing. Before submitting, hide them all by
+% changing \showguidestrue to \showguidesfalse below.
+%
+% DRAFT NOTE: orange text in [brackets] (\todo{...}) marks numbers and
+% statements that are still missing. Search for "\todo" before submitting;
+% there must be none left.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[round]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+% ---------------------------------------------------------------------------
+% Guide boxes
+\newif\ifshowguides
+\showguidestrue   % change to \showguidesfalse before submitting
+\definecolor{guidebg}{gray}{0.93}
+\definecolor{guideframe}{gray}{0.55}
+\newcommand{\guide}[1]{%
+  \ifshowguides
+  \par\medskip\noindent
+  \fcolorbox{guideframe}{guidebg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \small\textbf{Guide.}
+      \begin{itemize}[leftmargin=1.2em,itemsep=1pt,topsep=2pt]
+        #1
+      \end{itemize}
+    \end{minipage}}%
+  \par\medskip
+  \fi}
+% ---------------------------------------------------------------------------
+
+% Notation shortcuts (optional)
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\vect}[1]{\mathbf{#1}}
+
+% Draft placeholders (remove before submitting)
+\definecolor{todocolor}{RGB}{196,106,18}
+\newcommand{\todo}[1]{\textcolor{todocolor}{[#1]}}
+
+\title{Reproducing ``\textit{When Does Label Smoothing Help?}''\\[0.3em]
+\large CMP4509 Introduction to Deep Learning --- Term Project Report}
+\author{
+  \.{I}rem Uysal (\todo{Student ID}) \and
+  Ilg{\i}n Mutluer (\todo{Student ID}) \and
+  Irmak Bulut (\todo{Student ID})
+}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We reproduce two claims of \citet{muller2019labelsmoothing} for a ResNet-56
+trained on CIFAR-100: label smoothing pulls the penultimate-layer
+representations of each class into tight clusters that are equally distant
+from the other classes, and label smoothing gives calibrated predictions
+without temperature scaling. We train ResNet-56 from scratch in PyTorch on
+a 40k/10k split of the CIFAR-100 training set with the authors' training
+schedule (64k steps), three seeds per setting, on single Colab T4 GPUs
+(about 1.6\,h per run). With smoothing $\alpha=0.1$ we reach
+$68.65\pm0.28\%$ validation accuracy, against $72.7\pm0.3\%$ in the paper;
+without smoothing we reach \todo{xx.xx $\pm$ x.xx}\% (paper: $72.1\pm0.3\%$).
+The within-class to between-class distance ratio of the penultimate layer is
+\todo{x.xx} without and \todo{x.xx} with smoothing, and the expected
+calibration error is \todo{0.xxx} without smoothing, \todo{0.xxx} after
+temperature scaling and \todo{0.xxx} with $\alpha=0.05$ (paper: 0.150,
+0.021 and 0.024). \todo{One sentence: both claims hold / hold partially / do
+not hold in our setting.}
+\end{abstract}
+
+\guide{
+  \item One paragraph, written last.
+  \item A reader should learn four things: which paper, which claim, in what setting, and the outcome.
+  \item Give your main result as a number (e.g.\ accuracy, mean $\pm$ std), not as ``good'' or ``promising''.
+}
+
+\section{Introduction}
+\label{sec:intro}
+Classifiers are usually trained with cross-entropy against one-hot targets.
+The loss keeps falling as the probability of the correct class approaches 1,
+so it rewards ever larger logit gaps and overconfident predictions. Label
+smoothing \citep{szegedy2016rethinking} replaces the one-hot target with a
+mixture of the one-hot vector and the uniform distribution. It was used in
+many state-of-the-art image classification, translation and speech models,
+yet it was not well understood why it helps.
+\citet{muller2019labelsmoothing} study what label smoothing does to a
+network. They report three effects: it changes the geometry of the
+penultimate layer, it improves calibration, and it makes a network a worse
+teacher for knowledge distillation \citep{hinton2015distilling}.
+
+We test the first two claims, on the ResNet-56 / CIFAR-100 setting used in
+the paper:
+\begin{enumerate}[label=\textbf{C\arabic*.}]
+  \item \textbf{Representations (Section~2, Figure~1 of the paper).} With
+    label smoothing ($\alpha=0.1$), the penultimate-layer activations of each
+    class form tighter clusters, equally distant from the templates of the
+    other classes, than without smoothing ($\alpha=0$). We call this
+    Experiment~1.
+  \item \textbf{Calibration (Section~3, Table~3 and Figure~2 of the paper).}
+    A network trained with label smoothing ($\alpha=0.05$) has an expected
+    calibration error (ECE) close to that of temperature scaling (0.024 vs
+    0.021) and much lower than the uncalibrated baseline (0.150). We call this
+    Experiment~2.
+\end{enumerate}
+We also check the accuracy claim of Table~2 of the paper, that label smoothing
+does not hurt accuracy ($72.1\pm0.3\%$ without and $72.7\pm0.3\%$ with
+$\alpha=0.1$). We do not reproduce the distillation experiments
+(Section~4), because they need a teacher and several students per setting,
+which is beyond our compute budget.
+
+\guide{
+  \item Explain the problem the paper addresses and why it mattered at the time.
+  \item State the claim you test in one or two precise sentences, and point to the exact figure, table or section of the paper it comes from.
+  \item A testable claim names what is compared and what is expected, e.g.\ ``network A reaches lower training loss than network B at depth $L$''. ``The method works well'' is not a claim.
+  \item Do not reproduce the paper's abstract.
+}
+
+\section{Background and Method}
+\label{sec:method}
+
+\paragraph{Network and notation.}
+A minibatch of images $\vect{X}\in\R^{B\times 3\times 32\times 32}$ is mapped
+by the convolutional part of the network to penultimate-layer activations
+$\vect{H}\in\R^{B\times d}$; for ResNet-56, $d=64$ (the output of global
+average pooling). For one image we write $\vect{h}\in\R^{d}$. The last layer
+has weights $\vect{W}\in\R^{K\times d}$ and bias $\vect{b}\in\R^{K}$, with
+$K=100$ classes. The $k$-th row $\vect{w}_k\in\R^{d}$ is the
+\emph{template} of class $k$. The logits and the softmax probabilities are
+\begin{equation}
+  z_k = \vect{w}_k^\top\vect{h} + b_k, \qquad
+  p_k = \frac{\exp(z_k)}{\sum_{j=1}^{K}\exp(z_j)}, \qquad k=1,\dots,K,
+  \label{eq:softmax}
+\end{equation}
+so $\vect{z},\vect{p}\in\R^{K}$ and $\sum_k p_k = 1$.
+
+\paragraph{Cross-entropy and its gradient.}
+For a target distribution $\vect{y}\in\R^{K}$ with $y_k\ge0$,
+$\sum_k y_k=1$, the loss is $H(\vect{y},\vect{p}) = -\sum_{j} y_j\log p_j$.
+From \eqref{eq:softmax}, $\log p_j = z_j - \log\sum_i \exp(z_i)$, hence
+$\partial \log p_j/\partial z_k = \delta_{jk} - p_k$ and
+\begin{equation}
+  \frac{\partial H}{\partial z_k}
+  = -\sum_j y_j(\delta_{jk}-p_k)
+  = p_k\sum_j y_j - y_k
+  = p_k - y_k .
+  \label{eq:grad}
+\end{equation}
+The gradient vanishes only when $\vect{p}=\vect{y}$. With a one-hot target
+($y_c=1$ for the correct class $c$) this requires $p_c=1$, which a softmax
+reaches only in the limit $z_c - z_k\to\infty$ for all $k\neq c$. Training
+therefore keeps pushing the correct logit away from all others, and the
+network becomes overconfident \citep{guo2017calibration}.
+
+\paragraph{Label smoothing.}
+Label smoothing with parameter $\alpha\in[0,1)$ trains on the targets
+\begin{equation}
+  y_k^{\mathrm{LS}} = y_k(1-\alpha) + \frac{\alpha}{K}.
+  \label{eq:ls}
+\end{equation}
+For $K=100$ and $\alpha=0.1$, the correct class gets
+$0.9+0.001=0.901$ and every other class $0.001$. Because $H$ is linear in its
+first argument,
+\begin{equation}
+  H(\vect{y}^{\mathrm{LS}},\vect{p}) = (1-\alpha)\,H(\vect{y},\vect{p})
+  + \alpha\,H(\vect{u},\vect{p}),
+  \qquad
+  H(\vect{u},\vect{p}) = \mathrm{KL}(\vect{u}\,\|\,\vect{p}) + \log K,
+  \label{eq:decomp}
+\end{equation}
+where $\vect{u}=(1/K,\dots,1/K)$. Label smoothing is ordinary cross-entropy
+plus a penalty on the distance of the prediction from the uniform
+distribution.
+
+\paragraph{Why the logits stay bounded.}
+Applying \eqref{eq:grad} to the smoothed targets, the optimum for one example
+is $\vect{p}=\vect{y}^{\mathrm{LS}}$. From \eqref{eq:softmax},
+$p_c/p_k = \exp(z_c - z_k)$, so at the optimum
+\begin{equation}
+  z_c - z_k = \log\frac{1-\alpha+\alpha/K}{\alpha/K}
+            = \log\!\Big(1 + \frac{K(1-\alpha)}{\alpha}\Big)
+  \qquad\text{for every } k\neq c.
+  \label{eq:gap}
+\end{equation}
+For $K=100$ this is $\log 901\approx 6.80$ at $\alpha=0.1$ and
+$\log 1901\approx 7.55$ at $\alpha=0.05$. The logit gap has a finite target,
+and it is the \emph{same} for every incorrect class. Without smoothing there
+is no finite target and no pressure to treat the incorrect classes alike.
+
+\paragraph{Logits as distances to templates (Claim C1).}
+Following \citet{muller2019labelsmoothing}, expand the squared distance from
+an activation to a template:
+\begin{equation}
+  \|\vect{h}-\vect{w}_k\|^2
+  = \vect{h}^\top\vect{h} - 2\,\vect{w}_k^\top\vect{h} + \vect{w}_k^\top\vect{w}_k .
+  \label{eq:dist}
+\end{equation}
+The term $\vect{h}^\top\vect{h}$ is the same for all $k$ and cancels in the
+softmax. If the template norms $\vect{w}_k^\top\vect{w}_k$ are roughly equal
+across classes (and the biases small), \eqref{eq:dist} gives
+$z_k \approx -\tfrac12\|\vect{h}-\vect{w}_k\|^2 + \text{const}$: a large
+logit means a short distance to the template. Combined with \eqref{eq:gap},
+label smoothing asks every training example to be closer to its own template
+than to every other template by the \emph{same} fixed margin. Activations of
+a class are pulled to a region that is equidistant from all incorrect
+templates, so each class forms a tight cluster and the clusters are spread
+regularly. With one-hot targets the gaps to incorrect classes may differ, so
+clusters can stay broad and similar classes can stay close to each other.
+
+\paragraph{Projection used to visualise C1.}
+The paper picks three classes $a,b,c$ (for CIFAR-100: beaver, dolphin and
+otter) and projects activations onto the plane through the three templates
+$\vect{w}_a,\vect{w}_b,\vect{w}_c\in\R^{d}$. An orthonormal basis of this
+plane follows from Gram--Schmidt:
+\begin{equation}
+  \vect{e}_1 = \frac{\vect{w}_b-\vect{w}_a}{\|\vect{w}_b-\vect{w}_a\|},\qquad
+  \vect{v} = (\vect{w}_c-\vect{w}_a) - \big((\vect{w}_c-\vect{w}_a)^\top\vect{e}_1\big)\vect{e}_1,\qquad
+  \vect{e}_2 = \frac{\vect{v}}{\|\vect{v}\|},
+  \label{eq:gs}
+\end{equation}
+and each activation is plotted at
+$\big((\vect{h}-\vect{w}_a)^\top\vect{e}_1,\;(\vect{h}-\vect{w}_a)^\top\vect{e}_2\big)\in\R^2$.
+To put a number on ``tight'', we also compute the ratio of the mean distance
+of an activation to its class mean over the mean distance between class
+means (lower is tighter), in the full $d=64$-dimensional space.
+
+\paragraph{Calibration (Claim C2).}
+A model is calibrated if, among predictions made with confidence $q$, a
+fraction $q$ is correct. With confidence $\hat{q}_i=\max_k p_{ik}$ and
+prediction $\hat{y}_i=\arg\max_k p_{ik}$ for example $i$, the $N$ examples
+are split into $M=15$ equal-width confidence bins $B_1,\dots,B_M$, and
+\begin{equation}
+  \mathrm{ECE} = \sum_{m=1}^{M}\frac{|B_m|}{N}\,
+  \Big|\,\mathrm{acc}(B_m) - \mathrm{conf}(B_m)\,\Big|,
+  \label{eq:ece}
+\end{equation}
+where $\mathrm{acc}(B_m)$ is the fraction of correct predictions in $B_m$
+and $\mathrm{conf}(B_m)$ the mean of $\hat{q}_i$ in $B_m$
+\citep{guo2017calibration}. Temperature scaling, the standard post-hoc fix,
+replaces $\vect{p}=\mathrm{softmax}(\vect{z})$ with
+$\mathrm{softmax}(\vect{z}/T)$ for a scalar $T>0$ fitted by minimising the
+negative log-likelihood on held-out data. Dividing by $T$ does not change the
+$\arg\max$, so accuracy is unchanged; $T>1$ lowers the confidence. Label
+smoothing reaches a similar effect during training: by \eqref{eq:gap} the
+logit gap is bounded, so the network cannot drive $\hat{q}$ to 1 on the
+training set.
+
+\guide{
+  \item This is the theory part of the project.
+  \item Derive the key equations yourselves, step by step. Do not copy the final formula from the paper; show how it follows from its starting assumptions.
+  \item Define every symbol at first use and state the shape of every vector, matrix and tensor.
+  \item Use course notation where it exists. Cite course material or textbooks for standard results.
+  \item Explain \emph{why} the method should produce the claimed effect, not only \emph{what} it computes.
+  \item Every group member must be able to reproduce this derivation on the board during the presentation.
+}
+
+\section{Experimental Setup}
+\label{sec:setup}
+All settings follow Appendix~A.2 of \citet{muller2019labelsmoothing} unless
+listed under ``Differences''. No hyperparameter was tuned; the test set was
+used only for the final numbers.
+\begin{itemize}
+  \item \textbf{Data:} CIFAR-100 \citep{krizhevsky2009cifar}: 50{,}000
+    training and 10{,}000 test images of size $32\times32$, 100 classes. As in
+    the paper, the training set is split into 40{,}000 training and 10{,}000
+    validation images (fixed permutation, generator seed 42; the same split
+    for all runs). Training augmentation: random $32\times32$ crop with 4-pixel
+    zero padding and random horizontal flip. All images are normalised with
+    the per-channel CIFAR-100 mean $(0.5071, 0.4867, 0.4408)$ and standard
+    deviation $(0.2675, 0.2565, 0.2761)$.
+  \item \textbf{Model:} ResNet-56 \citep{he2016resnet}: a $3\times3$
+    convolution with 16 channels, three stages of nine basic blocks (two
+    $3\times3$ convolutions with batch normalisation and ReLU) with 16, 32 and
+    64 channels, global average pooling ($d=64$) and a linear layer to 100
+    classes; 861{,}620 parameters. PyTorch default initialisation.
+  \item \textbf{Training:} SGD with Nesterov momentum 0.9, batch size 128,
+    64{,}000 steps (about 205 epochs over 40k images), learning rate 0.1
+    divided by 10 at steps 32{,}000 and 48{,}000, weight decay $10^{-4}$,
+    gradient-norm clipping at 1.0, loss multiplied by 3. Label smoothing uses
+    PyTorch's \texttt{CrossEntropyLoss(label\_smoothing=$\alpha$)}, which
+    implements \eqref{eq:ls}. Validation loss is plain (unsmoothed,
+    unmultiplied) cross-entropy, measured every 4{,}000 steps. We report the
+    model at the final step; no early stopping.
+  \item \textbf{Settings:} $\alpha\in\{0,\,0.1\}$ for Experiment~1 and
+    accuracy, $\alpha\in\{0,\,0.05\}$ for Experiment~2. The $\alpha=0$ runs
+    are shared by both experiments.
+  \item \textbf{Seeds:} 3 independent runs per setting (seeds 42, 123, 2026),
+    which change the initialisation, the data order and the augmentation; the
+    data split is fixed. We report mean $\pm$ sample standard deviation
+    ($n-1$).
+  \item \textbf{Analysis:} all metrics are computed from the final checkpoints
+    by a separate notebook (\texttt{CMP4509\_Analysis.ipynb}). The temperature
+    $T$ is fitted with L-BFGS on $\log T$ on the 10k validation logits and
+    applied to the test logits, so the test set is not used for fitting. ECE
+    uses 15 bins. For Experiment~1 we project the activations of all beaver,
+    dolphin and otter images in our training split and in the test set as in
+    \eqref{eq:gs}, using one network per setting (the first seed); the paper
+    plots 100 examples per class.
+  \item \textbf{Compute:} Google Colab with one NVIDIA T4 GPU,
+    about 11 steps/s, i.e.\ about 1.6\,h per 64k-step run; 9 runs in total
+    (3 settings $\times$ 3 seeds), run on the group members' Colab accounts. Checkpoints every 5{,}000 steps
+    on Google Drive; an interrupted run resumes from the latest checkpoint.
+    \todo{Say whether any run was interrupted and resumed.}
+  \item \textbf{Differences from the original paper:}
+    \begin{itemize}
+      \item \emph{Framework and implementation.} We use PyTorch
+        \citep{paszke2019pytorch}; the authors' code is not public. Library
+        defaults (initialisation, batch-norm momentum, weight decay applied
+        to all parameters including batch-norm) may differ from theirs.
+      \item \emph{Shortcut connections.} The paper does not state the
+        shortcut type. When the number of channels doubles, our shortcut is a
+        $1\times1$ convolution with batch normalisation (option~B of
+        \citealp{he2016resnet}); the original CIFAR ResNet of
+        \citet{he2016resnet} uses zero padding (option~A). This adds 2{,}752 parameters and may
+        change accuracy slightly.
+      \item \emph{Compute platform.} Part of the training ran on Colab Pro,
+        and one run takes about 1.6\,h, longer than the 1\,h guideline. We
+        kept the paper's 64k steps because the learning-rate schedule and the
+        final calibration depend on the full schedule.
+      \item \emph{Scope.} We reproduce the ResNet-56 / CIFAR-100 setting
+        only, not the other architectures and datasets of the paper, and we
+        do not reproduce the distillation experiments of Section~4.
+    \end{itemize}
+\end{itemize}
+\todo{Check: the $\alpha=0$ runs must use the same 40k/10k split. An earlier
+version of the notebook on \texttt{main} validated on the test set and
+trained on all 50k images; runs made with that version are not comparable.}
+
+\guide{
+  \item Another student should be able to repeat your experiments from this section and your code alone.
+  \item Report every hyperparameter, including the ones you left at library defaults.
+  \item Run each configuration with at least 3 different random seeds.
+  \item List every deviation from the original paper (smaller dataset, fewer epochs, different architecture, \dots) and explain why you made it and how it might affect the result.
+  \item Say how hyperparameters were chosen. Choosing them on the test set is not acceptable.
+}
+
+\section{Results}
+\label{sec:results}
+
+\paragraph{Accuracy.}
+Table~\ref{tab:results} compares our accuracy with Table~2 of the paper, and
+Figure~\ref{fig:curves} shows the validation curves. With $\alpha=0.1$ the
+final validation accuracy is $68.65\pm0.28\%$ (seeds: 68.62, 68.39, 68.95)
+and the final validation cross-entropy is $1.343\pm0.021$. In all three seeds
+the accuracy jumps by 6--10 points at the first learning-rate drop (step
+32k) and the validation loss is lowest at step 36k ($1.286$, $1.284$,
+$1.236$), then rises slightly while the accuracy stays near 68.5\%.
+
+\begin{table}[h]
+  \centering
+  \caption{Accuracy (\%) of ResNet-56 on CIFAR-100 at the final step (64k),
+  mean $\pm$ std over 3 seeds. The paper reports accuracy on a 10k
+  validation split of the training set (Table~2; it does not say what its
+  $\pm$ denotes). Our validation split has the same size but is not the same
+  set of images.}
+  \label{tab:results}
+  \begin{tabular}{lccc}
+    \toprule
+    Method & Original paper (val.) & Ours (val.) & Ours (test) \\
+    \midrule
+    No smoothing, $\alpha=0$          & $72.1 \pm 0.3$ & \todo{00.00 $\pm$ 0.00} & \todo{00.00 $\pm$ 0.00} \\
+    Label smoothing, $\alpha=0.1$     & $72.7 \pm 0.3$ & $68.65 \pm 0.28$        & \todo{00.00 $\pm$ 0.00} \\
+    Label smoothing, $\alpha=0.05$    & ---            & \todo{00.00 $\pm$ 0.00} & \todo{00.00 $\pm$ 0.00} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/training_curves.pdf}
+  \caption{Validation accuracy (left) and validation cross-entropy (right) of
+  ResNet-56 on CIFAR-100, measured every 4{,}000 steps. Lines show the mean
+  and shaded regions one standard deviation over 3 seeds. Dashed vertical
+  lines mark the learning-rate drops; the dotted line is the paper's final
+  accuracy for $\alpha=0.1$. \todo{Add the $\alpha=0$ curves:
+  \texttt{figures/make\_training\_curves.py}.}}
+  \label{fig:curves}
+\end{figure}
+
+\paragraph{Experiment 1: penultimate-layer representations.}
+Figure~\ref{fig:projection} recreates Figure~1 of the paper with our
+networks, and Table~\ref{tab:tightness} gives the within/between distance
+ratio. \todo{Describe what is seen, without interpretation: e.g.\ with
+$\alpha=0.1$ the three classes form \dots; without smoothing \dots. Ratio
+$\alpha=0$: x.xx $\pm$ x.xx, $\alpha=0.1$: x.xx $\pm$ x.xx.}
+
+\begin{figure}[h]
+  \centering
+  % \includegraphics[width=\linewidth]{figures/exp1_penultimate_projection.png}
+  \fbox{\parbox[c][5cm][c]{0.9\linewidth}{\centering
+    \todo{Figure from CMP4509\_Analysis.ipynb:\\
+    plots/exp1\_penultimate\_projection.png}}}
+  \caption{Penultimate-layer activations of training (left) and test (right)
+  images of the classes beaver, dolphin and otter, projected onto the plane
+  through the three class templates (Eq.~\ref{eq:gs}). Top: no label
+  smoothing; bottom: $\alpha=0.1$. One network (seed \todo{42}) per row;
+  compare with Figure~1 of \citet{muller2019labelsmoothing}.}
+  \label{fig:projection}
+\end{figure}
+
+\begin{table}[h]
+  \centering
+  \caption{Within-class / between-class distance ratio of the 64-dimensional
+  penultimate activations (lower = tighter clusters), mean $\pm$ std over
+  3 seeds. The paper shows this effect only qualitatively.}
+  \label{tab:tightness}
+  \begin{tabular}{lccc}
+    \toprule
+    & 3 classes, train & 3 classes, test & 100 classes, test \\
+    \midrule
+    $\alpha=0$   & \todo{0.00 $\pm$ 0.00} & \todo{0.00 $\pm$ 0.00} & \todo{0.00 $\pm$ 0.00} \\
+    $\alpha=0.1$ & \todo{0.00 $\pm$ 0.00} & \todo{0.00 $\pm$ 0.00} & \todo{0.00 $\pm$ 0.00} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Experiment 2: calibration.}
+Table~\ref{tab:ece} compares ECE and negative log-likelihood with Table~3 of
+the paper, and Figure~\ref{fig:reliability} shows the reliability diagrams.
+\todo{Describe the numbers without interpretation, e.g.\ fitted temperature
+$T=$ x.xx $\pm$ x.xx; ECE \dots.}
+
+\begin{table}[h]
+  \centering
+  \caption{Calibration of ResNet-56 on CIFAR-100 (15 bins), mean $\pm$ std
+  over 3 seeds. The paper computes ECE on its 10k validation set; we compute
+  it on the 10k test set, with $T$ fitted on our validation set.}
+  \label{tab:ece}
+  \begin{tabular}{lcccc}
+    \toprule
+    & \multicolumn{2}{c}{Original paper} & \multicolumn{2}{c}{Ours} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    Method & ECE & $T$ & ECE & NLL \\
+    \midrule
+    $\alpha=0$, $T=1$                 & 0.150 & 1.0 & \todo{0.000 $\pm$ 0.000} & \todo{0.00} \\
+    $\alpha=0$ + temperature scaling  & 0.021 & 1.9 & \todo{0.000 $\pm$ 0.000} & \todo{0.00} \\
+    $\alpha=0.05$, $T=1$              & 0.024 & 1.0 & \todo{0.000 $\pm$ 0.000} & \todo{0.00} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[h]
+  \centering
+  % \includegraphics[width=\linewidth]{figures/exp2_reliability_diagrams.png}
+  \fbox{\parbox[c][4.5cm][c]{0.9\linewidth}{\centering
+    \todo{Figure from CMP4509\_Analysis.ipynb:\\
+    plots/exp2\_reliability\_diagrams.png}}}
+  \caption{Reliability diagrams on the CIFAR-100 test set (15 bins): accuracy
+  against mean confidence per bin for $\alpha=0$ (left), $\alpha=0$ with
+  temperature scaling (middle) and $\alpha=0.05$ (right), one network (seed
+  \todo{42}) each. The diagonal is
+  perfect calibration; bars below it mean overconfidence. Compare with
+  Figure~2 of \citet{muller2019labelsmoothing}.}
+  \label{fig:reliability}
+\end{figure}
+
+\guide{
+  \item Report what you measured, without interpretation; interpretation goes in the Discussion.
+  \item Put your numbers next to the original paper's numbers. If your setting differs, say so in the caption.
+  \item Every number is mean $\pm$ standard deviation over seeds. A single run is not a result.
+  \item Recreate the paper's key figure with your own data where possible, so the two can be compared directly.
+  \item Every figure needs labelled axes with units, a legend, and a caption that can be understood without the text. Refer to every table and figure in the text.
+}
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Does the claim hold?}
+\todo{C1: holds / partially holds / does not hold, with the ratio from
+Table~\ref{tab:tightness} and what Figure~\ref{fig:projection} shows.
+C2: holds / partially / not, comparing the $\alpha=0.05$ ECE with the
+temperature-scaled ECE. Accuracy: is the difference between $\alpha=0$ and
+$\alpha=0.1$ larger than the spread over seeds?}
+
+\paragraph{Absolute accuracy.}
+Our $\alpha=0.1$ networks are about 4 points below the paper ($68.65\%$
+vs.\ $72.7\%$), while the spread over seeds is only 0.28 points, so the gap
+is systematic and not seed noise. The data split and the schedule match the
+paper, so the gap must come from implementation details the paper does not
+specify (Section~\ref{sec:setup}): the shortcut type, the initialisation and
+how weight decay, batch-norm and the loss multiplier interact in our
+framework. With the loss multiplied by 3, the data gradient is three times
+larger, which with SGD acts like a three times larger learning rate for the
+data term, and it makes the clipping threshold of 1.0 bind more often.
+\todo{If the $\alpha=0$ runs show a similar gap to 72.1\%, the gap is common
+to both settings and does not affect the comparison between them.} The
+claims we test are \emph{relative} (with vs.\ without smoothing, under the
+same implementation), so a constant offset in accuracy does not decide them.
+
+\paragraph{Explaining agreement or disagreement.}
+\todo{Use Section~\ref{sec:method}: Eq.~\eqref{eq:gap} predicts a fixed and
+equal logit gap with smoothing, hence tight, equidistant clusters (C1) and
+bounded confidence (C2). Explain any result that departs from this, e.g.\
+template norms that are not equal, or $\alpha=0.05$ being under- or
+overconfident.}
+
+\paragraph{Dependence on seeds and choices.}
+The seed changes the curves before the first learning-rate drop by up to
+3.8 points (Figure~\ref{fig:curves}), but after step 36k the three runs stay
+within 1.3 points and end within 0.6 points of each other. \todo{State
+whether the ECE and ratio differences between settings exceed the spread
+over seeds. Note that the calibration result depends on $\alpha$: the paper
+uses $\alpha=0.05$ for calibration and $\alpha=0.1$ for accuracy.}
+
+\paragraph{Limitations.}
+We test one architecture on one dataset with three seeds. The penultimate
+visualisation uses one triplet of classes, as in the paper; the distance
+ratio covers all 100 classes but is our own summary, not a metric from the
+paper. We evaluate every 4{,}000 steps only. We did not reproduce the
+distillation experiments, so we cannot test the paper's claim that
+smoothing erases the information a teacher passes to a student. With more
+compute we would add the option-A shortcut to close the accuracy gap, sweep
+$\alpha$ to see how ECE depends on it, and run the distillation experiment.
+
+\guide{
+  \item Answer directly: does the claim hold in your setting, partially hold, or not hold?
+  \item Explain every agreement and disagreement with the original results using the theory from Section~\ref{sec:method} and your deviations from Section~\ref{sec:setup}.
+  \item State which conclusions depend on seed, initialization or hyperparameter choices. If the difference between two methods is smaller than the spread over seeds, say so.
+  \item A careful, well-explained failure to reproduce is a valid result. An unexplained one is not.
+  \item State the limitations of your reproduction and what you would test next with more compute.
+}
+
+\section{Conclusion}
+\label{sec:conclusion}
+We retrained ResNet-56 on CIFAR-100 with and without label smoothing, three
+seeds each, following the schedule of \citet{muller2019labelsmoothing}.
+Our networks are about 4 points less accurate than the paper's. \todo{Label
+smoothing made the penultimate clusters tighter / did not, and calibrated the
+network about as well as temperature scaling / did not.} \todo{One sentence
+on what this means for the paper's claims.}
+
+\guide{
+  \item A short paragraph: what you tested, what you found, and what it means for the paper's claim.
+  \item No new results or arguments here.
+}
+
+\section*{Contributions}
+\todo{Check and complete.}
+\begin{itemize}
+  \item \textbf{\.{I}rem Uysal:} data pipeline and ResNet-56 implementation
+    \todo{?}; training runs without label smoothing ($\alpha=0$, 3 seeds);
+    \todo{report sections}.
+  \item \textbf{Ilg{\i}n Mutluer:} training runs with $\alpha=0.1$ (3 seeds);
+    \todo{report sections}.
+  \item \textbf{Irmak Bulut:} training runs with $\alpha=0.05$ for
+    Experiment~2 (3 seeds); \todo{report sections}.
+\end{itemize}
+All members worked through the derivations in Section~\ref{sec:method}.
+
+\guide{
+  \item Describe concretely what each member did (derivation, implementation, experiments, writing).
+  \item Every member is expected to understand the whole project, not only their own part.
+}
+
+\section*{Use of AI Tools}
+We used Claude (Anthropic) to fix the training notebook so that it runs top
+to bottom and resumes from checkpoints, to write the analysis notebook, to
+start and monitor some of the Colab training runs, and to draft the slides
+and this report. All numbers come from our own training runs. We checked the
+code, the derivations and the text ourselves. \todo{Add any other tools
+used.}
+
+\guide{
+  \item State which tools were used, for what, and in which parts of the work.
+  \item If none were used, say so.
+}
+
+\section*{Code}
+\url{https://github.com/IremUysal/cmp4075}
+\todo{Merge the branch \texttt{claude-duzeltmeler} and add the analysis
+notebook and an updated README before submitting.}
+
+\guide{
+  \item Mandatory: link to your group's own public GitHub repository containing the reproduction. A report without it receives 0 points.
+  \item The repository needs a README explaining how to run the code.
+  \item The notebooks must run top to bottom on a free platform (Colab or Kaggle) and produce the numbers and figures in this report.
+}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\guide{
+  \item Cite the original paper and every other source you used, including code repositories and blog posts.
+  \item Use BibTeX entries from the publisher or the venue, not from search-engine snippets.
+}
+
+\end{document}

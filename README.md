@@ -1,89 +1,71 @@
-# Label Smoothing Reproduction
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IremUysal/cmp4075/blob/main/CMP4509_LabelSmoothing.ipynb)
+# Label Smoothing Reproduction (CMP4509)
 
-## How to Run the Notebook
+Reproduction of **When Does Label Smoothing Help?** (Müller, Kornblith and Hinton, NeurIPS 2019, [arXiv:1906.02629](https://arxiv.org/abs/1906.02629)) for the CMP4509 Introduction to Deep Learning term project.
+Group: İrem Uysal, Ilgın Mutluer, Irmak Bulut.
 
-1. Open the notebook using the **Open in Colab** button above.
-2. Sign in to your Google account.
-3. In Google Colab, select **Runtime → Change runtime type** and choose a GPU runtime if available.
-4. Run the notebook cells from top to bottom.
-5. When prompted, authorize Google Drive access.
-6. The project directories will be created automatically in your own Google Drive.
-7. CIFAR-100 will be downloaded automatically if it is not already available.
-8. Run the experiment cells to train the models and generate the metrics and figures.
+We reproduce two claims for ResNet-56 on CIFAR-100:
 
-**Note:** Training checkpoints and experiment outputs are stored in the user's own Google Drive. Anyone runs the notebook using their own Google account and runtime.
+- **Experiment 1, representations:** with label smoothing (α = 0.1) the penultimate-layer activations of each class form tighter clusters than without it (α = 0). Paper: Section 2, Figure 1.
+- **Experiment 2, calibration:** a network trained with α = 0.05 is about as well calibrated as a baseline after temperature scaling. Paper: Section 3, Table 3, Figure 2.
 
-## Overview
+Knowledge distillation (Section 4 of the paper) is not reproduced.
 
-This project reproduces selected experiments from the paper:
+## Notebooks
 
-**When Does Label Smoothing Help?**  
-Müller, Kornblith, and Hinton (2019).
+| Notebook | What it does | Open |
+|---|---|---|
+| `CMP4509_LabelSmoothing.ipynb` | Data split, ResNet-56, training of every (α, seed) run, checkpoints | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IremUysal/cmp4075/blob/main/CMP4509_LabelSmoothing.ipynb) |
+| `CMP4509_Analysis.ipynb` | No training. Loads the final checkpoints and computes test accuracy, NLL, ECE, temperature scaling, the penultimate-layer projection, cluster tightness and all figures | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IremUysal/cmp4075/blob/main/CMP4509_Analysis.ipynb) |
 
-The project investigates the effects of label smoothing on neural network representations and model calibration using CIFAR-100 and ResNet-56.
+## How to run
 
-## Research Experiments
+1. Open `CMP4509_LabelSmoothing.ipynb` in Colab and choose **Runtime → Change runtime type → T4 GPU**.
+2. Run all cells from top to bottom. Allow Google Drive access when asked. The notebook creates `MyDrive/CMP4509_LabelSmoothing/` (`data`, `checkpoints`, `results`, `plots`) and downloads CIFAR-100.
+3. The last cell trains the runs listed in `RUNS`. By default this is every combination of α ∈ {0, 0.05, 0.1} and seed ∈ {42, 123, 2026} (9 runs).
+   To split the work over several sessions or accounts, set only this session's runs, e.g. `RUNS = [(0.1, 42)]`.
+4. One run is 64,000 steps, about 1.6 h on a T4. A checkpoint is written every 5,000 steps. If Colab disconnects, run the notebook again: the run resumes from its latest checkpoint. A finished run is loaded, not retrained.
+5. Open `CMP4509_Analysis.ipynb` and run all cells. It uses whatever final checkpoints (`..._step64000.pth`) it finds and lists the missing ones.
+   If runs were trained on another Google account, share that account's `checkpoints` folder and add its path to `CHECKPOINT_DIRS`.
 
-### Experiment 1: Penultimate Layer Representations
-- Compare a baseline model (α = 0.0) with a label-smoothed model (α = 0.1).
-- Investigate the learned representations in the penultimate layer.
-- Focus on selected CIFAR-100 classes, including beaver, dolphin, and otter.
+## Outputs (in your Google Drive)
 
-### Experiment 2: Implicit Model Calibration
-- Compare baseline training (α = 0.0) with label smoothing (α = 0.05).
-- Evaluate calibration using Expected Calibration Error (ECE).
-- Generate reliability diagrams using 15 bins.
+| File | Content |
+|---|---|
+| `checkpoints/resnet56_alpha{α}_seed{s}_step{n}.pth` | Model, optimizer and scheduler state |
+| `results/history_alpha{α}_seed{s}.json` | Training loss every 1,000 steps; validation loss and accuracy every 4,000 steps |
+| `results/metrics_per_run.csv`, `results/metrics_summary.csv` | Test accuracy, NLL, ECE, fitted temperature T, NLL and ECE after temperature scaling; mean ± std per α |
+| `results/exp1_tightness_*.csv` | Within-class / between-class distance ratio of the penultimate activations |
+| `plots/exp1_penultimate_projection.png` | Experiment 1 figure (beaver, dolphin, otter) |
+| `plots/exp2_reliability_diagrams.png` | Experiment 2 reliability diagrams |
+| `plots/training_curves.png` | Validation accuracy over training |
 
-## Dataset
+## Setup (Appendix A.2 of the paper)
 
-- CIFAR-100
-- 40,000 training samples
-- 10,000 validation samples
+- **Data:** CIFAR-100, training set split 40,000 / 10,000 (fixed permutation, generator seed 42); random crop (padding 4) and horizontal flip; per-channel normalization.
+- **Model:** ResNet-56 (3 stages × 9 basic blocks, 16/32/64 channels, 1×1-convolution shortcuts), 861,620 parameters.
+- **Training:** SGD with Nesterov momentum 0.9, batch 128, 64,000 steps, learning rate 0.1 divided by 10 at 32,000 and 48,000 steps, weight decay 1e-4, gradient clipping 1.0, loss × 3.
+- **Seeds:** 42, 123, 2026 per setting; results are mean ± std over seeds.
+- **Calibration:** ECE with 15 bins on the test set; temperature fitted on the validation split.
 
-The original CIFAR-100 training data is split into training and validation subsets.
+## Results so far
 
-## Model
+| Setting | Validation accuracy at 64k steps (3 seeds) | Paper |
+|---|---|---|
+| α = 0.1 | 68.65 ± 0.28 % | 72.7 ± 0.3 % |
+| α = 0 | pending | 72.1 ± 0.3 % |
+| α = 0.05 | pending | (ECE 0.024) |
 
-- ResNet-56
-- PyTorch
+Per-step numbers are in `SONUCLAR.md`. The report source (course LaTeX template) is in `report/`.
 
-## Training Configuration
+## Repository structure
 
-- Batch size: 128
-- Training steps: 64,000
-- Optimizer: SGD with Nesterov momentum
-- Momentum: 0.9
-- Initial learning rate: 0.1
-- Weight decay: 0.0001
-- Gradient clipping: 1.0
-- Loss multiplier: 3
-- Learning rate decay at steps 32,000 and 48,000
-- Data augmentation: Random Crop and Horizontal Flip
-
-## How to Run
-
-1. Open the notebook in Google Colab.
-2. Select a GPU runtime.
-3. Run the notebook cells from top to bottom.
-4. Follow the notebook instructions to train the models and generate the results.
-
-The notebook is designed to run on Google Colab with a GPU runtime.
-
-## Repository Structure
-
-- `CMP4509_LabelSmoothing.ipynb` — notebook containing dataset preparation, model implementation, training, evaluation, and experiment analysis.
-
-## Reproducibility
-
-Experiments use fixed random seeds to support reproducibility.
-
-The notebook includes model training, evaluation, and the generation of figures and metrics used in the project report.
-
-## Limitations
-
-This reproduction focuses on selected experiments from the original paper. The Knowledge Distillation experiment is not included.
+- `CMP4509_LabelSmoothing.ipynb`: training
+- `CMP4509_Analysis.ipynb`: evaluation and figures
+- `SONUCLAR.md`: results of the finished runs
+- `DEGISIKLIKLER.md`: changes made to the notebooks and why
+- `report/`: LaTeX report (`main.tex`, `references.bib`, `figures/`)
+- `requirements.txt`
 
 ## Reference
 
-Müller, R., Kornblith, S., & Hinton, G. (2019). *When Does Label Smoothing Help?* NeurIPS.
+Müller, R., Kornblith, S., & Hinton, G. (2019). *When Does Label Smoothing Help?* Advances in Neural Information Processing Systems 32.

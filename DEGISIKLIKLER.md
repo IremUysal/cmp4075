@@ -29,7 +29,23 @@ Notebook, gerçek veri yerine aynı boyutlarda sahte CIFAR-100 verisiyle CPU üz
 Ayrıca şunlar denendi: 10 adımlık koşu → son checkpoint silinip devam → bitmiş koşunun yüklenmesi → `RUNS` hücresi. Hepsi beklendiği gibi çalıştı.
 Gerçek GPU eğitimi bu testin parçası değildi.
 
-## `CMP4509_Analysis.ipynb` (analiz notebook'u)
-Ayrı bir commit ile eklenecek. Eğitim yapmaz, Drive'daki son checkpoint'leri okur:
-test doğruluğu (ortalama ± std), Deney 1 için sınıf şablonu düzlemine izdüşüm (beaver / dolphin / otter, eğitim ve test seti)
-ve sayısal küme sıkılığı ölçüsü, Deney 2 için ECE (15 bin), reliability diagram, NLL ve temperature scaling karşılaştırması.
+## `CMP4509_Analysis.ipynb` (yeni analiz notebook'u)
+Eğitim yapmaz; Drive'daki bitmiş koşuların son checkpoint'lerini (`..._step64000.pth`) okur. Hangi koşular hazırsa onlarla çalışır, eksikleri "missing" diye listeler.
+
+| Bölüm | Ne üretir | Dosya |
+|---|---|---|
+| Metrikler | Her koşu için test doğruluğu, NLL, ECE (15 bin); doğrulama setinde temperature scaling ile T, ölçeklenmiş NLL/ECE (ikisi de özet tabloda). α başına ortalama ± std | `results/metrics_per_run.csv`, `results/metrics_summary.csv` |
+| Deney 2 | Reliability diagram: α = 0, α = 0 + temperature scaling, α = 0.05 | `plots/exp2_reliability_diagrams.png` |
+| Deney 1 | Makaledeki yöntem (Sec. 2): beaver / dolphin / otter şablonlarından geçen düzleme ortonormal taban, sondan bir önceki katman aktivasyonlarının izdüşümü; α = 0 ve 0.1, eğitim ve test görüntüleri | `plots/exp1_penultimate_projection.png` |
+| Deney 1 (sayısal) | Sınıf içi uzaklık / sınıf merkezleri arası uzaklık oranı (64 boyutta ve 2B izdüşümde; 3 sınıf ve 100 sınıf). Düşük = daha sıkı kümeler | `results/exp1_tightness_*.csv` |
+| Eğitim eğrileri | Doğrulama doğruluğu – adım | `plots/training_curves.png` |
+
+- Başka bir Google hesabında eğitilmiş koşular için o hesabın `checkpoints` klasörü paylaşılıp yolu `CHECKPOINT_DIRS` listesine eklenir.
+- Eğitim notebook'undaki model tanımı ve veri ayrımı (generator seed 42, 40k/10k) birebir kopyalandı; notebook tek başına çalışır.
+- Test: sahte CIFAR-100 verisi ve 10 adımlık iki test checkpoint'i (α = 0 ve 0.1) ile CPU'da baştan sona çalıştırıldı; tüm tablolar ve grafikler üretildi.
+
+## Diğer eklenenler
+- `SONUCLAR.md`: α = 0.1 koşularının (seed 42, 123, 2026) doğrulama sonuçları, her 4.000 adımda; ortalama ± std.
+- `report/`: raporun LaTeX kaynağı (ders şablonu), `references.bib` ve eğitim eğrisi grafiği (`figures/make_training_curves.py` ile üretiliyor). Taslak: turuncu `\todo{...}` alanları α = 0 ve α = 0.05 sonuçları gelince doldurulacak.
+- `requirements.txt`: analiz notebook'u için `pandas` eklendi.
+- `README.md`: iki notebook, koşuların hesaplara bölünmesi, checkpoint'ten devam ve sonuç dosyaları anlatıldı.
