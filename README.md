@@ -129,14 +129,12 @@ Validation accuracy improves substantially following the learning rate reduction
 
 ![Training curves](results/plots/training_curves.png)
 
-Detailed experimental results are available in `SONUCLAR.md`. The raw training histories and evaluation metrics are stored in `results/`.
+The raw training histories and evaluation metrics are stored in `results/`.
 
 ## Repository Structure
 
 - `CMP4509_Experiment1_Training.ipynb`: Model implementation and training.
 - `CMP4509_Analysis.ipynb`: Shared evaluation, calibration and visualization.
-- `SONUCLAR.md`: Experimental results and comparisons.
-- `DEGISIKLIKLER.md`: Changes made to the notebooks and their explanations.
 - `results/`: Training histories and final evaluation CSV files.
 - `results/plots/`: Final experimental figures.
 - `report/`: LaTeX report source (`main.tex`, `references.bib`, `figures/`).
