@@ -70,3 +70,20 @@ Per-step numbers are in `SONUCLAR.md`; the raw logs are in `results/`. The repor
 ## Reference
 
 Müller, R., Kornblith, S., & Hinton, G. (2019). *When Does Label Smoothing Help?* Advances in Neural Information Processing Systems 32.
+
+## Preliminary Experiment 1 Results
+
+Training and evaluation of the label-smoothed models (α = 0.1) have been completed for three random seeds: 42, 123, and 2026.
+
+| Metric | Mean ± Std |
+|---|---|
+| Validation accuracy (%) | 68.65 ± 0.28 |
+| Test accuracy (%) | 68.41 ± 0.22 |
+| Test NLL | 1.352 ± 0.010 |
+| Test ECE | 0.019 ± 0.002 |
+| Training cluster tightness (2D) | 0.142 ± 0.009 |
+| Test cluster tightness (2D) | 0.358 ± 0.006 |
+
+The analysis notebook, CSV results, and preliminary figures are available in this branch.
+
+The comparison with the baseline models (α = 0.0) is pending. Therefore, these results represent preliminary findings rather than a completed reproduction of Experiment 1.
